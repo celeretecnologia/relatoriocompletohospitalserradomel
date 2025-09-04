@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BI - Tempo de Internação Hospital Serra do Mel</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/moment@2.29.4/moment.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        
+        :root {
+            --bg-primary: #f5f7fa;
+            --bg-secondary: #ffffff;
+            --bg-header: linear-gradient(135deg, #1a75bc 0%, #0a4299 100%);
+            --text-primary: #333333;
+            --text-secondary: #555555;
+            --text-header: #ffffff;
+            --card-shadow: 0 4px 8px rgba(0, 0, 0, 0.05);
+            --border-color: #eeeeee;
+            --stat-color: #0a4299;
+            --filter-bg: #ffffff;
+            --table-header-bg: #1a75bc;
+            --table-row-hover: #f5f7fa;
+        }
+        
+        .dark-theme {
+            --bg-primary: #1a1a2e;
+            --bg-secondary: #16213e;
+            --bg-header: linear-gradient(135deg, #0a4299 0%, #062862 100%);
+            --text-primary: #e6e6e6;
+            --text-secondary: #b8b8b8;
+            --text-header: #ffffff;
+            --card-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            --border-color: #2d4059;
+            --stat-color: #4cc9f0;
+            --filter-bg: #16213e;
+            --table-header-bg: #0a4299;
+            --table-row-hover: #1e2a4a;
+        }
+        
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: var(--bg-header);
+            color: var(--text-header);
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+        
+        h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        
+        .date-info {
+            margin-top: 10px;
+            font-style: italic;
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .theme-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 20px;
+        }
+        
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .card {
+            background: var(--bg-secondary);
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: var(--card-shadow);
+        }
+        
+        .card h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: var(--stat-color);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+        }
+        
+        .stat {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--stat-color);
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 10px;
+        }
+        
+        .filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+            background: var(--filter-bg);
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: var(--card-shadow);
+        }
+        
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .filter-group label {
+            font-size: 14px;
+            margin-bottom: 5px;
+            color: var(--text-secondary);
+        }
+        
+        select {
+            padding: 8px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            background: var(--bg-secondary);
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: var(--card-shadow);
+        }
+        
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        th {
+            background-color: var(--table-header-bg);
+            color: var(--text-header);
+            font-weight: 500;
+        }
+        
+        tr:hover {
+            background-color: var(--table-row-hover);
+        }
+        
+        .top5-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            padding: 8px;
+            border-radius: 5px;
+            background-color: rgba(26, 117, 188, 0.1);
+        }
+        
+        .top5-name {
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-right: 10px;
+        }
+        
+        .top5-time {
+            font-weight: bold;
+            color: var(--stat-color);
+            min-width: 120px;
+            text-align: right;
+        }
+        
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            
+            .filters {
+                flex-direction: column;
+            }
+            
+            .top5-item {
+                flex-direction: column;
+            }
+            
+            .top5-time {
+                text-align: left;
+                margin-top: 5px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Análise de Tempo de Internação</h1>
+            <p>Hospital Municipal Dr. Silvio Rom de Lucena - Serra do Mel</p>
+            <div class="date-info">Período de coleta: 07 de Julho a 08 de Agosto de 2025</div>
+            <button class="theme-toggle" id="theme-toggle">🌙</button>
+        </header>
+        
+        <div class="filters">
+            <div class="filter-group">
+                <label for="sala-filter">Filtrar por Sala:</label>
+                <select id="sala-filter">
+                    <option value="all">Todas as Salas</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label for="sexo-filter">Filtrar por Sexo:</label>
+                <select id="sexo-filter">
+                    <option value="all">Todos</option>
+                    <option value="M">Masculino</option>
+                    <option value="F">Feminino</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label for="sort-by">Ordenar por:</label>
+                <select id="sort-by">
+                    <option value="tempo">Tempo de Permanência</option>
+                    <option value="refeicoes">Refeições</option>
+                    <option value="nome">Nome do Paciente</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="dashboard">
+            <div class="card">
+                <h2>Resumo Geral</h2>
+                <div class="stat">
+                    <span>Total de Pacientes:</span>
+                    <span class="stat-value" id="total-pacientes">0</span>
+                </div>
+                <div class="stat">
+                    <span>Tempo Médio de Permanência:</span>
+                    <span class="stat-value" id="tempo-medio">0</span>
+                </div>
+                <div class="stat">
+                    <span>Total de Refeições:</span>
+                    <span class="stat-value" id="total-refeicoes">0</span>
+                </div>
+                <div class="stat">
+                    <span>Refeições por Paciente:</span>
+                    <span class="stat-value" id="refeicoes-por-paciente">0</span>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2>Distribuição por Gênero</h2>
+                <div class="chart-container">
+                    <canvas id="gender-chart"></canvas>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2>Distribuição por Sala</h2>
+                <div class="chart-container">
+                    <canvas id="room-chart"></canvas>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2>Refeições por Sala</h2>
+                <div class="chart-container">
+                    <canvas id="meals-chart"></canvas>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h2>Top 5 Maiores Tempos de Internação</h2>
+                <div id="top5-list"></div>
+            </div>
+            
+            <div class="card">
+                <h2>Distribuição de Refeições</h2>
+                <div class="chart-container">
+                    <canvas id="meals-distribution-chart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2>Detalhamento de Pacientes</h2>
+            <table id="patients-table">
+                <thead>
+                    <tr>
+                        <th>Paciente</th>
+                        <th>Sexo</th>
+                        <th>Sala</th>
+                        <th>Tempo de Permanência</th>
+                        <th>Refeições</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // Dados fornecidos - corrigidos
+        const rawData = [
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO MASCULINO", Paciente: "JOSEMBERG DA SILVA", Sexo: "M", "Tempo permanência": "0 dias 00:18:52", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO MASCULINO", Paciente: "DAVI LUCAS SILVA FILGUEIRA", Sexo: "M", "Tempo permanência": "0 dias 00:00:52", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO FEMININO", Paciente: "ALTANI CONSTANTINO", Sexo: "F", "Tempo permanência": "9 dias 11:30:32", Refeições: "18" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO PEDIÁTRICO", Paciente: "MARIA ISIS MONTEIRO MENDONCA DA SILVA", Sexo: "F", "Tempo permanência": "0 dias 14:30:05", Refeições: "1" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO PEDIÁTRICO", Paciente: "MAYCON LIDSSON MONTEIRO DA SILVA", Sexo: "M", "Tempo permanência": "0 dias 00:04:37", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO FEMININO", Paciente: "MARIA MARGARETE NOGUEIRA DOS SANTOS", Sexo: "F", "Tempo permanência": "1 dias 13:20:35", Refeições: "3" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO FEMININO", Paciente: "JOSEFA BEZERRA SOARES", Sexo: "F", "Tempo permanência": "8 dias 14:55:34", Refeições: "17" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO MASCULINO", Paciente: "KERGINALDO PEREIRA", Sexo: "M", "Tempo permanência": "0 dias 00:17:35", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO FEMININO", Paciente: "MICHELLE BARBOSA DA SILVA", Sexo: "F", "Tempo permanência": "0 dias 00:21:36", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO MASCULINO", Paciente: "JADSON IZAC DA SILVA SANTOS", Sexo: "M", "Tempo permanência": "0 dias 04:39:34", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO FEMININO", Paciente: "VITORIO AUGUSTO DA SILVA VARJAO", Sexo: "M", "Tempo permanência": "0 dias 00:00:35", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO FEMININO", Paciente: "ZELIA MARTINS DE LIMA", Sexo: "F", "Tempo permanência": "0 dias 00:01:34", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO MASCULINO", Paciente: "FRANCIMAR CANDIDO DE FIGUEIREDO", Sexo: "M", "Tempo permanência": "2 dias 22:31:25", Refeições: "5" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "SALA AMARELA", Paciente: "CAMILA DAFNE OLIVEIRA DA ROCHA BEZERRA", Sexo: "F", "Tempo permanência": "0 dias 03:19:14", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO FEMININO", Paciente: "MARINEIDE PEREIRA DA SILVA", Sexo: "F", "Tempo permanência": "0 dias 02:31:13", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO SALA VERMELHA", Paciente: "FERNANDO SALES DO NASCIMENTO", Sexo: "M", "Tempo permanência": "0 dias 08:58:13", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO FEMININO", Paciente: "ANDREZA MARIA EULALIA DA SILVA", Sexo: "F", "Tempo permanência": "0 dias 00:00:43", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO FEMININO", Paciente: "LUANA COSMO DE SOUSA", Sexo: "F", "Tempo permanência": "0 dias 02:24:33", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO FEMININO", Paciente: "VALDINETE TAVARES", Sexo: "F", "Tempo permanência": "0 dias 00:46:23", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "SALA AMARELA", Paciente: "FRANCISCO VENCESLAU DA SILVA JUNIOR", Sexo: "M", "Tempo permanência": "0 dias 00:01:25", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO FEMININO", Paciente: "MARLENE ALVES DE FREITAS", Sexo: "F", "Tempo permanência": "0 dias 00:05:21", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO MASCULINO", Paciente: "ANTONY EMERSON FREITAS OLIVEIRA", Sexo: "M", "Tempo permanência": "0 dias 00:02:24", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO MASCULINO", Paciente: "DAMIAO JOAQUIM DA SILVA", Sexo: "M", "Tempo permanência": "0 dias 23:21:00", Refeições: "1" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO FEMININO", Paciente: "MARIA AUXILIADORA DE MOURA", Sexo: "F", "Tempo permanência": "0 dias 00:02:24", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "OBSERVAÇÃO FEMININO", Paciente: "JOANA OLIVEIRA DA SILVA", Sexo: "F", "Tempo permanência": "0 dias 00:42:00", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "OBSERVAÇÃO FEMININO", Paciente: "LUCINEIDE FERREIRA DE MESQUITA TORRES", Sexo: "F", "Tempo permanência": "0 dias 00:03:22", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "OBSERVAÇÃO MASCULINO", Paciente: "JOSE MARQUES LEITE", Sexo: "M", "Tempo permanência": "0 dias 11:03:00", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO FEMININO", Paciente: "MAVIE NOGUEIRA LOPES", Sexo: "F", "Tempo permanência": "0 dias 01:03:02", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO MASCULINO", Paciente: "IVANILDO PEREIRA GOMES", Sexo: "M", "Tempo permanência": "6 dias 21:52:53", Refeições: "13" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "OBSERVAÇÃO MASCULINO", Paciente: "ALISON FILGUEIRA DA SILVA FILHO", Sexo: "M", "Tempo permanência": "0 dias 03:06:47", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO FEMININO", Paciente: "MARIA LINDACI DA CONCEICAO MARQUES", Sexo: "F", "Tempo permanência": "0 dias 01:56:51", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "OBSERVAÇÃO MASCULINO", Paciente: "PAULO RICARDO MEDEIROS AZEVEDO", Sexo: "M", "Tempo permanência": "0 dias 00:03:51", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO FEMININO", Paciente: "ROSILENE MOREIRA DOS SANTOS", Sexo: "F", "Tempo permanência": "0 dias 01:03:55", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "OBSERVAÇÃO FEMININO", Paciente: "KARLA NAIANE DA CRUZ", Sexo: "F", "Tempo permanência": "0 dias 02:15:57", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO FEMININO", Paciente: "MARIA ZILMA DE CARVALHO SABINO", Sexo: "F", "Tempo permanência": "0 dias 01:16:12", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO PEDIÁTRICO", Paciente: "SAULO RODRIGUES BEZERRA PEREIRA", Sexo: "M", "Tempo permanência": "1 dias 20:08:05", Refeições: "3" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "OBSERVAÇÃO FEMININO", Paciente: "THAMARA DE SOUSA NASCIMENTO", Sexo: "F", "Tempo permanência": "0 dias 00:02:03", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "OBSERVAÇÃO MASCULINO", Paciente: "DANIEL NOBRE CUNHA", Sexo: "M", "Tempo permanência": "0 dias 03:19:58", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "OBSERVAÇÃO MASCULINO", Paciente: "JOSE MARQUES LEITE", Sexo: "M", "Tempo permanência": "0 dias 01:00:57", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "OBSERVAÇÃO FEMININO", Paciente: "JOYCE VITORIA ALVES BARBOSA", Sexo: "F", "Tempo permanência": "0 dias 00:14:57", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "OBSERVAÇÃO FEMININO", Paciente: "YASKARA VITORIA RIBEIRO DE ARAUJO", Sexo: "F", "Tempo permanência": "0 dias 00:06:58", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "OBSERVAÇÃO MASCULINO", Paciente: "CLAUDIO ROBERTO RODRIGUES", Sexo: "M", "Tempo permanência": "0 dias 02:43:58", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "OBSERVAÇÃO FEMININO", Paciente: "LAMONIELLY MILLA MAXIMO DOS SANTOS", Sexo: "F", "Tempo permanência": "0 dias 00:01:58", Refeições: "0" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "OBSERVAÇÃO MASCULINO", Paciente: "JOSE MARQUES LEITE", Sexo: "M", "Tempo permanência": "0 dias 16:47:58", Refeições: "1" },
+            { Unidade: "HOSPITAL MUNICIPAL DR SILVIO ROM DE LUCENA", Sala: "INTERNAÇÃO FEMININO", Paciente: "VANDA ALVES FEITOSA", Sexo: "F", "Tempo permanência": "5 dias 23:17:58", Refeições: "11" }
+        ];
+
+        // Processar dados
+        function processData(data) {
+            return data.map(item => {
+                // Converter tempo de permanência para horas
+                const tempoParts = item['Tempo permanência'].split(' ');
+                let totalHours = 0;
+                
+                if (tempoParts.length === 3) {
+                    const days = parseInt(tempoParts[0]);
+                    const timeParts = tempoParts[2].split(':');
+                    const hours = parseInt(timeParts[0]);
+                    const minutes = parseInt(timeParts[1]);
+                    const seconds = parseInt(timeParts[2]);
+                    
+                    totalHours = (days * 24) + hours + (minutes / 60) + (seconds / 3600);
+                } else {
+                    const timeParts = tempoParts[1].split(':');
+                    const hours = parseInt(timeParts[0]);
+                    const minutes = parseInt(timeParts[1]);
+                    const seconds = parseInt(timeParts[2]);
+                    
+                    totalHours = hours + (minutes / 60) + (seconds / 3600);
+                }
+                
+                return {
+                    ...item,
+                    totalHours: totalHours,
+                    refeicoes: parseInt(item.Refeições)
+                };
+            });
+        }
+
+        const processedData = processData(rawData);
+        
+        // Inicializar gráficos
+        let genderChart, roomChart, mealsChart, mealsDistributionChart;
+        
+        function initCharts() {
+            const genderCtx = document.getElementById('gender-chart').getContext('2d');
+            const roomCtx = document.getElementById('room-chart').getContext('2d');
+            const mealsCtx = document.getElementById('meals-chart').getContext('2d');
+            const mealsDistributionCtx = document.getElementById('meals-distribution-chart').getContext('2d');
+            
+            // Dados para gráfico de gênero
+            const genderCounts = processedData.reduce((acc, item) => {
+                acc[item.Sexo] = (acc[item.Sexo] || 0) + 1;
+                return acc;
+            }, {});
+            
+            genderChart = new Chart(genderCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Masculino', 'Feminino'],
+                    datasets: [{
+                        data: [genderCounts['M'] || 0, genderCounts['F'] || 0],
+                        backgroundColor: ['#1a75bc', '#dc3912'],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: function(context) {
+                                    return getComputedStyle(document.body).getPropertyValue('--text-primary');
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // Dados para gráfico de salas
+            const roomCounts = processedData.reduce((acc, item) => {
+                acc[item.Sala] = (acc[item.Sala] || 0) + 1;
+                return acc;
+            }, {});
+            
+            roomChart = new Chart(roomCtx, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(roomCounts),
+                    datasets: [{
+                        label: 'Número de Pacientes',
+                        data: Object.values(roomCounts),
+                        backgroundColor: '#1a75bc',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                color: function(context) {
+                                    return getComputedStyle(document.body).getPropertyValue('--text-primary');
+                                }
+                            },
+                            grid: {
+                                color: function(context) {
+                                    return getComputedStyle(document.body).getPropertyValue('--border-color');
+                                }
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                color: function(context) {
+                                    return getComputedStyle(document.body).getPropertyValue('--text-primary');
+                                }
+                            },
+                            grid: {
+                                color: function(context) {
+                                    return getComputedStyle(document.body).getPropertyValue('--border-color');
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+            
+            // Dados para gráfico de refeições por sala
+            const mealsByRoom = processedData.reduce((acc, item) => {
+                if (!acc[item.Sala]) {
+                    acc[item.Sala] = 0;
+                }
+                acc[item.Sala] += item.refeicoes;
+                return acc;
+            }, {});
+            
+            mealsChart = new Chart(mealsCtx, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(mealsByRoom),
+                    datasets: [{
+                        label: 'Total de Refeições',
+                        data: Object.values(mealsByRoom),
+                        backgroundColor: '#4cc9f0',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                color: function(context) {
+                                    return getComputedStyle(document.body).getPropertyValue('--text-primary');
+                                }
+                            },
+                            grid: {
+                                color: function(context) {
+                                    return getComputedStyle(document.body).getPropertyValue('--border-color');
+                                }
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                color: function(context) {
+                                    return getComputedStyle(document.body).getPropertyValue('--text-primary');
+                                }
+                            },
+                            grid: {
+                                color: function(context) {
+                                    return getComputedStyle(document.body).getPropertyValue('--border-color');
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+            
+            // Dados para gráfico de distribuição de refeições
+            const mealsDistribution = processedData.reduce((acc, item) => {
+                if (item.refeicoes === 0) {
+                    acc["0 refeições"] = (acc["0 refeições"] || 0) + 1;
+                } else if (item.refeicoes <= 5) {
+                    acc["1-5 refeições"] = (acc["1-5 refeições"] || 0) + 1;
+                } else if (item.refeicoes <= 10) {
+                    acc["6-10 refeições"] = (acc["6-10 refeições"] || 0) + 1;
+                } else {
+                    acc["11+ refeições"] = (acc["11+ refeições"] || 0) + 1;
+                }
+                return acc;
+            }, {});
+            
+            mealsDistributionChart = new Chart(mealsDistributionCtx, {
+                type: 'pie',
+                data: {
+                    labels: Object.keys(mealsDistribution),
+                    datasets: [{
+                        data: Object.values(mealsDistribution),
+                        backgroundColor: ['#1a75bc', '#4cc9f0', '#0a4299', '#dc3912'],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: function(context) {
+                                    return getComputedStyle(document.body).getPropertyValue('--text-primary');
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // Atualizar estatísticas
+        function updateStats(data) {
+            const totalPacientes = data.length;
+            const totalRefeicoes = data.reduce((sum, item) => sum + item.refeicoes, 0);
+            const avgHours = totalPacientes > 0 ? data.reduce((sum, item) => sum + item.totalHours, 0) / totalPacientes : 0;
+            const refeicoesPorPaciente = totalPacientes > 0 ? (totalRefeicoes / totalPacientes).toFixed(1) : 0;
+            
+            // Formatar tempo médio
+            const avgDays = Math.floor(avgHours / 24);
+            const avgHoursRemainder = Math.floor(avgHours % 24);
+            const avgMinutes = Math.floor((avgHours % 1) * 60);
+            
+            document.getElementById('total-pacientes').textContent = totalPacientes;
+            document.getElementById('total-refeicoes').textContent = totalRefeicoes;
+            document.getElementById('tempo-medio').textContent = 
+                `${avgDays}d ${avgHoursRemainder}h ${avgMinutes}m`;
+            document.getElementById('refeicoes-por-paciente').textContent = refeicoesPorPaciente;
+                
+            // Atualizar top 5
+            const top5 = [...data].sort((a, b) => b.totalHours - a.totalHours).slice(0, 5);
+            const top5List = document.getElementById('top5-list');
+            top5List.innerHTML = '';
+            
+            top5.forEach(item => {
+                const days = Math.floor(item.totalHours / 24);
+                const hours = Math.floor(item.totalHours % 24);
+                const minutes = Math.floor((item.totalHours % 1) * 60);
+                
+                const div = document.createElement('div');
+                div.className = 'top5-item';
+                div.innerHTML = `
+                    <div class="top5-name" title="${item.Paciente}">${item.Paciente}</div>
+                    <div class="top5-time">${days}d ${hours}h ${minutes}m</div>
+                `;
+                top5List.appendChild(div);
+            });
+        }
+        
+        // Preencher tabela
+        function populateTable(data) {
+            const tbody = document.querySelector('#patients-table tbody');
+            tbody.innerHTML = '';
+            
+            data.forEach(item => {
+                const days = Math.floor(item.totalHours / 24);
+                const hours = Math.floor(item.totalHours % 24);
+                const minutes = Math.floor((item.totalHours % 1) * 60);
+                
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${item.Paciente}</td>
+                    <td>${item.Sexo === 'M' ? 'Masculino' : 'Feminino'}</td>
+                    <td>${item.Sala}</td>
+                    <td>${days}d ${hours}h ${minutes}m</td>
+                    <td>${item.refeicoes}</td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+        
+        // Inicializar filtros
+        function initFilters() {
+            const salas = [...new Set(processedData.map(item => item.Sala))];
+            const salaFilter = document.getElementById('sala-filter');
+            
+            salas.forEach(sala => {
+                const option = document.createElement('option');
+                option.value = sala;
+                option.textContent = sala;
+                salaFilter.appendChild(option);
+            });
+            
+            // Adicionar event listeners
+            document.getElementById('sala-filter').addEventListener('change', applyFilters);
+            document.getElementById('sexo-filter').addEventListener('change', applyFilters);
+            document.getElementById('sort-by').addEventListener('change', applyFilters);
+        }
+        
+        // Aplicar filtros
+        function applyFilters() {
+            const sala = document.getElementById('sala-filter').value;
+            const sexo = document.getElementById('sexo-filter').value;
+            const sortBy = document.getElementById('sort-by').value;
+            
+            let filteredData = [...processedData];
+            
+            // Filtrar por sala
+            if (sala !== 'all') {
+                filteredData = filteredData.filter(item => item.Sala === sala);
+            }
+            
+            // Filtrar por sexo
+            if (sexo !== 'all') {
+                filteredData = filteredData.filter(item => item.Sexo === sexo);
+            }
+            
+            // Ordenar
+            switch(sortBy) {
+                case 'tempo':
+                    filteredData.sort((a, b) => b.totalHours - a.totalHours);
+                    break;
+                case 'refeicoes':
+                    filteredData.sort((a, b) => b.refeicoes - a.refeicoes);
+                    break;
+                case 'nome':
+                    filteredData.sort((a, b) => a.Paciente.localeCompare(b.Paciente));
+                    break;
+            }
+            
+            updateStats(filteredData);
+            populateTable(filteredData);
+            
+            // Atualizar gráficos com dados filtrados
+            updateCharts(filteredData);
+        }
+        
+        // Atualizar gráficos com dados filtrados
+        function updateCharts(data) {
+            // Atualizar gráfico de gênero
+            const genderCounts = data.reduce((acc, item) => {
+                acc[item.Sexo] = (acc[item.Sexo] || 0) + 1;
+                return acc;
+            }, {});
+            
+            genderChart.data.datasets[0].data = [genderCounts['M'] || 0, genderCounts['F'] || 0];
+            genderChart.update();
+            
+            // Atualizar gráfico de salas
+            const roomCounts = data.reduce((acc, item) => {
+                acc[item.Sala] = (acc[item.Sala] || 0) + 1;
+                return acc;
+            }, {});
+            
+            roomChart.data.labels = Object.keys(roomCounts);
+            roomChart.data.datasets[0].data = Object.values(roomCounts);
+            roomChart.update();
+            
+            // Atualizar gráfico de refeições por sala
+            const mealsByRoom = data.reduce((acc, item) => {
+                if (!acc[item.Sala]) {
+                    acc[item.Sala] = 0;
+                }
+                acc[item.Sala] += item.refeicoes;
+                return acc;
+            }, {});
+            
+            mealsChart.data.labels = Object.keys(mealsByRoom);
+            mealsChart.data.datasets[0].data = Object.values(mealsByRoom);
+            mealsChart.update();
+            
+            // Atualizar gráfico de distribuição de refeições
+            const mealsDistribution = data.reduce((acc, item) => {
+                if (item.refeicoes === 0) {
+                    acc["0 refeições"] = (acc["0 refeições"] || 0) + 1;
+                } else if (item.refeicoes <= 5) {
+                    acc["1-5 refeições"] = (acc["1-5 refeições"] || 0) + 1;
+                } else if (item.refeicoes <= 10) {
+                    acc["6-10 refeições"] = (acc["6-10 refeições"] || 0) + 1;
+                } else {
+                    acc["11+ refeições"] = (acc["11+ refeições"] || 0) + 1;
+                }
+                return acc;
+            }, {});
+            
+            mealsDistributionChart.data.labels = Object.keys(mealsDistribution);
+            mealsDistributionChart.data.datasets[0].data = Object.values(mealsDistribution);
+            mealsDistributionChart.update();
+        }
+        
+        // Alternar tema
+        function toggleTheme() {
+            const body = document.body;
+            const themeToggle = document.getElementById('theme-toggle');
+            
+            if (body.classList.contains('dark-theme')) {
+                body.classList.remove('dark-theme');
+                themeToggle.textContent = '🌙';
+                localStorage.setItem('theme', 'light');
+            } else {
+                body.classList.add('dark-theme');
+                themeToggle.textContent = '☀️';
+                localStorage.setItem('theme', 'dark');
+            }
+            
+            // Atualizar gráficos para o novo tema
+            if (genderChart) genderChart.update();
+            if (roomChart) roomChart.update();
+            if (mealsChart) mealsChart.update();
+            if (mealsDistributionChart) mealsDistributionChart.update();
+        }
+        
+        // Verificar tema salvo
+        function checkSavedTheme() {
+            const savedTheme = localStorage.getItem('theme');
+            const themeToggle = document.getElementById('theme-toggle');
+            
+            if (savedTheme === 'dark') {
+                document.body.classList.add('dark-theme');
+                themeToggle.textContent = '☀️';
+            } else {
+                themeToggle.textContent = '🌙';
+            }
+        }
+        
+        // Inicializar
+        document.addEventListener('DOMContentLoaded', () => {
+            checkSavedTheme();
+            initCharts();
+            initFilters();
+            updateStats(processedData);
+            populateTable(processedData);
+            
+            // Adicionar evento de toggle de tema
+            document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+        });
+    </script>
+</body>
+</html>
